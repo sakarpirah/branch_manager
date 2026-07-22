@@ -23,7 +23,7 @@ spring:
   # Run schema.sql + data.sql on startup (after Hibernate) to seed demo data.
   sql:
     init:
-      mode: always
+      mode: never
 
 # Verbose logging so students can see what Spring Security & SQL are doing.
 logging:

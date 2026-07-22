@@ -1,0 +1,40 @@
+# ============================================================================
+# Test configuration. Tests run against the in-memory H2 database so they are
+# fast and require no external setup. This mirrors the 'h2' profile.
+# ============================================================================
+spring:
+  datasource:
+    # 1. We removed DB_CLOSE_DELAY=-1 so the DB dies when the context dies
+    # 2. We added ${random.uuid} so every context gets a completely unique database name
+    url: jdbc:h2:mem:branchdb_test_${random.uuid};MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+    defer-datasource-initialization: true
+
+  sql:
+    init:
+      mode: always
+      # Explicitly declare both locations so Spring never guesses
+      schema-locations: classpath:test-schema.sql
+      data-locations: classpath:data.sql
+
+app:
+  jwt:
+    secret: TestOnlySecretKeyForBranchManagerUnitAndIntegrationTests1234567890
+    expiration-ms: 3600000
+  cors:
+    allowed-origins: http://localhost:3000
+
+logging:
+  level:
+    com.company.branchmanager: WARN
+    org.springframework.security: WARN
