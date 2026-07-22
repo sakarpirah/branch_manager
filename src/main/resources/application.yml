@@ -1,0 +1,29 @@
+# ============================================================================
+# BASE configuration (shared by all profiles).
+# Profile-specific files (application-dev.yml / application-prod.yml /
+# application-h2.yml) override or add to these values.
+# ============================================================================
+server:
+  port: 8080
+
+spring:
+  application:
+    name: branch-manager-backend
+  # Default profile if none is provided. 'h2' lets students run instantly
+  # with no MySQL install. Switch to 'dev' or 'prod' for MySQL.
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:h2}
+
+# ----------------------------------------------------------------------------
+# Custom application properties (read by SecurityConstants via @Value).
+# In real projects, load the secret from an environment variable!
+# ----------------------------------------------------------------------------
+app:
+  jwt:
+    # 256-bit (32+ char) secret used to sign tokens. OVERRIDE IN PRODUCTION.
+    secret: ${JWT_SECRET:ThisIsAStudentDemoSecretKeyChangeMeInProduction1234567890}
+    # Token lifetime in milliseconds (24 hours)
+    expiration-ms: 86400000
+  cors:
+    # Comma-separated list of allowed frontend origins (React dev server, etc.)
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}

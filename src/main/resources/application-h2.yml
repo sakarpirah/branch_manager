@@ -1,0 +1,37 @@
+# ============================================================================
+# H2 profile: zero-setup in-memory database. GREAT for students / demos.
+# Run with:  mvn spring-boot:run   (h2 is the default active profile)
+# Console:   http://localhost:8080/h2-console  (JDBC URL: jdbc:h2:mem:branchdb)
+# ============================================================================
+spring:
+  datasource:
+    # MODE=MySQL makes H2 accept most MySQL syntax so our schema.sql works.
+    url: jdbc:h2:mem:branchdb;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  h2:
+    console:
+      enabled: true
+
+  jpa:
+    hibernate:
+      # Let our schema.sql own the tables; Hibernate only validates.
+      ddl-auto: none
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+    # Make sure schema.sql/data.sql run and Hibernate defers to them.
+    defer-datasource-initialization: true
+
+  sql:
+    init:
+      mode: always
+
+logging:
+  level:
+    org.springframework.security: DEBUG
+    com.company.branchmanager: DEBUG
