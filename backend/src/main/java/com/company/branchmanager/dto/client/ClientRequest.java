@@ -11,10 +11,16 @@ public class ClientRequest {
     private String clientName;
 
     /**
-     * Branch to assign the client to. Ignored (forced to own branch) for a
-     * manager — see the service layer.
+     * Branch to assign the client to. Only used internally; managers always
+     * create clients under their own branch.
      */
     private Integer branchId;
+
+    /**
+     * Employee to assign this client to (creates a works_with row). Required
+     * when a manager creates a client.
+     */
+    private Integer employeeEmpId;
 
     public String getClientName() {
         return clientName;
@@ -30,5 +36,13 @@ public class ClientRequest {
 
     public void setBranchId(Integer branchId) {
         this.branchId = branchId;
+    }
+
+    public Integer getEmployeeEmpId() {
+        return employeeEmpId;
+    }
+
+    public void setEmployeeEmpId(Integer employeeEmpId) {
+        this.employeeEmpId = employeeEmpId;
     }
 }

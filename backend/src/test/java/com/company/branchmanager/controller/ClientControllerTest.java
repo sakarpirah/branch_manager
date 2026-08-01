@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * UNIT tests for {@link ClientController}. All roles may read (scoped in the
- * service); only ADMIN/MANAGER may write.
+ * service); only MANAGER may write. Admin is read-only.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -52,11 +52,24 @@ class ClientControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
+    void create_forbiddenForAdmin() throws Exception {
+        when(clientService.create(any())).thenReturn(sample());
+        String body = objectMapper.writeValueAsString(
+                Map.of("clientName", "Dunmore Highschool", "employeeEmpId", 103));
+
+        mockMvc.perform(post("/api/clients")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @WithMockUser(roles = "MANAGER")
     void create_okForManager() throws Exception {
         when(clientService.create(any())).thenReturn(sample());
         String body = objectMapper.writeValueAsString(
-                Map.of("clientName", "Dunmore Highschool", "branchId", 2));
+                Map.of("clientName", "Dunmore Highschool", "employeeEmpId", 103));
 
         mockMvc.perform(post("/api/clients")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -79,7 +92,14 @@ class ClientControllerTest {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void delete_okForAdmin() throws Exception {
+    void delete_forbiddenForAdmin() throws Exception {
+        mockMvc.perform(delete("/api/clients/400"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "MANAGER")
+    void delete_okForManager() throws Exception {
         mockMvc.perform(delete("/api/clients/400"))
                 .andExpect(status().isNoContent());
     }

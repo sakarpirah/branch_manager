@@ -12,8 +12,8 @@ import java.util.List;
 
 /**
  * Client endpoints. All three roles may READ (the service scopes what they see:
- * admin=all, manager=branch, employee=own clients). Only ADMIN/MANAGER may
- * create/update/delete.
+ * admin=all, manager=branch, employee=own clients). Only MANAGER may
+ * create/update/delete; admin is read-only.
  */
 @RestController
 @RequestMapping("/api/clients")
@@ -35,21 +35,21 @@ public class ClientController {
         return clientService.get(id);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PostMapping
     public ResponseEntity<ClientResponse> create(
             @Valid @RequestBody ClientRequest request) {
         return ResponseEntity.ok(clientService.create(request));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasRole('MANAGER')")
     @PutMapping("/{id}")
     public ClientResponse update(@PathVariable Integer id,
                                  @Valid @RequestBody ClientRequest request) {
         return clientService.update(id, request);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasRole('MANAGER')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
         clientService.delete(id);

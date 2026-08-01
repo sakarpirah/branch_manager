@@ -3,10 +3,14 @@ package com.company.branchmanager.service;
 import com.company.branchmanager.dto.client.ClientRequest;
 import com.company.branchmanager.dto.client.ClientResponse;
 import com.company.branchmanager.entity.Client;
+import com.company.branchmanager.entity.Employee;
 import com.company.branchmanager.entity.WorksWith;
+import com.company.branchmanager.entity.WorksWithId;
 import com.company.branchmanager.exception.AccessDeniedOwnershipException;
+import com.company.branchmanager.exception.BusinessRuleException;
 import com.company.branchmanager.exception.ResourceNotFoundException;
 import com.company.branchmanager.repository.ClientRepository;
+import com.company.branchmanager.repository.EmployeeRepository;
 import com.company.branchmanager.repository.WorksWithRepository;
 import com.company.branchmanager.security.CurrentUser;
 import org.springframework.stereotype.Service;
@@ -17,8 +21,9 @@ import java.util.List;
 /**
  * Business logic for clients with role scoping:
  * <ul>
- *   <li>ADMIN: all clients, any branch.</li>
- *   <li>MANAGER: only their branch's clients.</li>
+ *   <li>ADMIN: read-only access to all clients.</li>
+ *   <li>MANAGER: create/update/delete clients in their branch and assign
+ *       employees via works_with.</li>
  *   <li>EMPLOYEE: only the clients they personally work with.</li>
  * </ul>
  */
@@ -26,15 +31,18 @@ import java.util.List;
 public class ClientService {
 
     private final ClientRepository clientRepository;
+    private final EmployeeRepository employeeRepository;
     private final WorksWithRepository worksWithRepository;
     private final EntityMapper mapper;
     private final CurrentUser currentUser;
 
     public ClientService(ClientRepository clientRepository,
+                         EmployeeRepository employeeRepository,
                          WorksWithRepository worksWithRepository,
                          EntityMapper mapper,
                          CurrentUser currentUser) {
         this.clientRepository = clientRepository;
+        this.employeeRepository = employeeRepository;
         this.worksWithRepository = worksWithRepository;
         this.mapper = mapper;
         this.currentUser = currentUser;
@@ -60,13 +68,31 @@ public class ClientService {
 
     @Transactional
     public ClientResponse create(ClientRequest request) {
+        if (request.getEmployeeEmpId() == null) {
+            throw new BusinessRuleException(
+                    "An employee must be assigned when creating a client.");
+        }
+
+        Employee employee = employeeRepository.findById(request.getEmployeeEmpId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Employee " + request.getEmployeeEmpId() + " not found."));
+
+        Integer branchId = currentUser.branchId();
+        if (!branchId.equals(employee.getBranchId())) {
+            throw new BusinessRuleException(
+                    "The assigned employee must belong to your branch.");
+        }
+
         Client client = new Client();
         client.setClientName(request.getClientName());
-        // Managers create clients only under their own branch.
-        client.setBranchId(currentUser.isAdmin()
-                ? request.getBranchId()
-                : currentUser.branchId());
-        return toResponse(clientRepository.save(client));
+        client.setBranchId(branchId);
+        client = clientRepository.save(client);
+
+        WorksWithId linkId = new WorksWithId(employee.getEmpId(), client.getClientId());
+        WorksWith link = new WorksWith(linkId, 0);
+        worksWithRepository.save(link);
+
+        return toResponse(client);
     }
 
     @Transactional
@@ -74,9 +100,6 @@ public class ClientService {
         Client client = findOrThrow(clientId);
         assertCanAccess(client);
         client.setClientName(request.getClientName());
-        if (currentUser.isAdmin()) {
-            client.setBranchId(request.getBranchId());
-        }
         return toResponse(clientRepository.save(client));
     }
 

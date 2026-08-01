@@ -87,6 +87,8 @@ public class BranchService {
                     "The manager must be an employee of this branch.");
         }
 
+        Integer previousMgrId = branch.getMgrId();
+
         branch.setMgrId(manager.getEmpId());
         branch.setMgrStartDate(request.getStartDate());
         branchRepository.save(branch);
@@ -97,7 +99,28 @@ public class BranchService {
             credentialRepository.save(cred);
         });
 
+        // Demote the previous manager if they no longer manage any branch.
+        if (previousMgrId != null && !previousMgrId.equals(manager.getEmpId())) {
+            demoteIfNoLongerManagingAnyBranch(previousMgrId);
+        }
+
         return toResponse(branch);
+    }
+
+    /**
+     * When a branch gets a new manager, the old one should lose the MANAGER
+     * role unless they still manage another branch.
+     */
+    private void demoteIfNoLongerManagingAnyBranch(Integer empId) {
+        if (branchRepository.countByMgrId(empId) > 0) {
+            return;
+        }
+        credentialRepository.findById(empId).ifPresent(cred -> {
+            if ("MANAGER".equals(cred.getRole())) {
+                cred.setRole("EMPLOYEE");
+                credentialRepository.save(cred);
+            }
+        });
     }
 
     // ---- helpers ------------------------------------------------------------

@@ -4,18 +4,19 @@ import DataTable from '../../components/ui/DataTable';
 import Modal from '../../components/ui/Modal';
 import Badge from '../../components/ui/Badge';
 import { Loading, ErrorBox } from './AdminDashboard';
-import { clientApi, branchApi } from '../../services/endpoints';
+import { clientApi, employeeApi } from '../../services/endpoints';
 import { formatCurrency } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
 
-const EMPTY = { clientName: '', branchId: '', contactEmail: '' };
+const EMPTY = { clientName: '', employeeEmpId: '' };
 
 export default function Clients() {
   const { role } = useAuth();
   const isAdmin = role === 'ADMIN';
+  const isManager = role === 'MANAGER';
 
   const [clients, setClients] = useState([]);
-  const [branches, setBranches] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -26,17 +27,22 @@ export default function Clients() {
 
   function load() {
     setLoading(true);
-    Promise.all([clientApi.list(), branchApi.list().catch(() => [])])
-      .then(([c, b]) => { setClients(c); setBranches(b); })
+    const requests = [clientApi.list()];
+    if (isManager) requests.push(employeeApi.list());
+    Promise.all(requests)
+      .then(([c, emps]) => {
+        setClients(c);
+        if (isManager) setEmployees(emps ?? []);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }
-  useEffect(load, []);
+  useEffect(load, [isManager]);
 
   function openCreate() { setActive(null); setForm(EMPTY); setOpen(true); }
   function openEdit(c) {
     setActive(c);
-    setForm({ clientName: c.clientName, branchId: c.branchId ?? '', contactEmail: c.contactEmail ?? '' });
+    setForm({ clientName: c.clientName, employeeEmpId: '' });
     setOpen(true);
   }
 
@@ -44,12 +50,14 @@ export default function Clients() {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = {
-        clientName: form.clientName,
-        branchId: form.branchId === '' ? null : Number(form.branchId),
-      };
-      if (active) await clientApi.update(active.clientId, payload);
-      else await clientApi.create(payload);
+      if (active) {
+        await clientApi.update(active.clientId, { clientName: form.clientName });
+      } else {
+        await clientApi.create({
+          clientName: form.clientName,
+          employeeEmpId: Number(form.employeeEmpId),
+        });
+      }
       setOpen(false);
       load();
     } catch (err) { alert(err.message); } finally { setSaving(false); }
@@ -66,7 +74,7 @@ export default function Clients() {
     { key: 'branchName', header: 'Branch Name' },
     { key: 'totalRevenue', header: 'Total Revenue', align: 'right', sortable: true, render: (r) => <span className="font-semibold">{formatCurrency(r.totalRevenue)}</span> },
     { key: 'status', header: 'Status', render: () => <Badge tone="green">Active</Badge> },
-    {
+    ...(isManager ? [{
       key: 'actions', header: 'Actions', align: 'right',
       render: (r) => (
         <div className="flex justify-end gap-1">
@@ -74,7 +82,7 @@ export default function Clients() {
           <IconBtn title="Delete" tone="red" onClick={() => remove(r)} icon={<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />} />
         </div>
       ),
-    },
+    }] : []),
   ];
 
   if (loading) return <Loading />;
@@ -84,8 +92,10 @@ export default function Clients() {
     <>
       <PageHeader
         title="Client Management"
-        subtitle="Administer enterprise B2B and institutional client accounts"
-        action={<button onClick={openCreate} className="btn-primary">+ Add New Client</button>}
+        subtitle={isAdmin
+          ? 'View enterprise B2B and institutional client accounts'
+          : 'Create clients and assign them to employees in your branch'}
+        action={isManager ? <button onClick={openCreate} className="btn-primary">+ Add New Client</button> : null}
       />
 
       <DataTable
@@ -99,12 +109,14 @@ export default function Clients() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Add / Edit Client"
-        subtitle="Manage general contract client information"
+        title={active ? 'Edit Client' : 'Add New Client'}
+        subtitle={active ? 'Update client name' : 'Create a client and assign to an employee'}
         footer={
           <>
             <button className="btn-ghost" onClick={() => setOpen(false)}>Cancel</button>
-            <button className="btn-primary" onClick={save} disabled={saving}>Save Client</button>
+            <button className="btn-primary" onClick={save} disabled={saving}>
+              {active ? 'Save Changes' : 'Create Client'}
+            </button>
           </>
         }
       >
@@ -113,17 +125,19 @@ export default function Clients() {
             <label className="label">Client Name</label>
             <input className="input" value={form.clientName} onChange={(e) => setForm((f) => ({ ...f, clientName: e.target.value }))} placeholder="Horizon FinTech" required />
           </div>
-          <div>
-            <label className="label">Branch ID</label>
-            <select className="input" value={form.branchId} onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value }))} disabled={!isAdmin}>
-              <option value="">Select branch…</option>
-              {branches.map((b) => <option key={b.branchId} value={b.branchId}>BR-{String(b.branchId).padStart(2, '0')} · {b.branchName}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label">Contact Email (Optional)</label>
-            <input type="email" className="input" value={form.contactEmail} onChange={(e) => setForm((f) => ({ ...f, contactEmail: e.target.value }))} placeholder="contact@horizon.com" />
-          </div>
+          {!active && (
+            <div>
+              <label className="label">Assign to Employee</label>
+              <select className="input" value={form.employeeEmpId} onChange={(e) => setForm((f) => ({ ...f, employeeEmpId: e.target.value }))} required>
+                <option value="">Select employee…</option>
+                {employees.map((emp) => (
+                  <option key={emp.empId} value={emp.empId}>
+                    EMP-{String(emp.empId).padStart(4, '0')} · {emp.firstName} {emp.lastName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </form>
       </Modal>
     </>
